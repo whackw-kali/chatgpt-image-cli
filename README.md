@@ -1,6 +1,10 @@
 # ChatGPT Image CLI
 
-> 通过浏览器 OAuth 实现 ChatGPT gpt-image-2 免费图片生成。无需 API Key，复刻 OpenClaw 认证流程。
+> ⚠️ **Disclaimer / 免责声明**：本项目仅供逆向工程学习和研究使用。请勿用于商业用途或任何违法活动。尊重 OpenAI/ChatGPT 的服务条款。
+>
+> **EN**: This project is for reverse engineering learning and research purposes only. Do not use for commercial purposes or any illegal activities. Respect OpenAI/ChatGPT Terms of Service.
+>
+> **CN**: 通过浏览器 OAuth 实现 ChatGPT gpt-image-2 免费图片生成。无需 API Key，复刻 OpenClaw 认证流程。仅供逆向学习参考。
 
 ---
 
