@@ -1,76 +1,140 @@
 ---
 name: chatgpt-image-cli
-description: Generate images using ChatGPT's gpt-image-2 via OAuth. Reverse-engineered from OpenClaw's ChatGPT Codex flow. Use this when user wants free image generation through ChatGPT without API key.
+description: Generate images using ChatGPT's gpt-image-2 via OAuth. Reverse-engineered from OpenClaw's ChatGPT Codex flow. Use when user wants free image generation through ChatGPT without API key.
 ---
 
-# ChatGPT Image CLI
+# ChatGPT Image CLI — AI Agent Skill
 
-Generate images via ChatGPT's `gpt-image-2` model using OAuth authentication. No API key required — uses the same browser OAuth flow as OpenClaw.
-
-## Quick Start
+## 快速使用
 
 ```bash
-# Login (first time only - opens browser for ChatGPT OAuth)
-python ~/hermesAgent/chatgpt-image-cli/chatgpt_image.py login
+# 生成图片
+python ~/hermesAgent/chatgpt-image-cli/chatgpt_image.py generate "描述" -o /tmp/output.png
 
-# Generate image
-python ~/hermesAgent/chatgpt-image-cli/chatgpt_image.py generate "一只橘猫" -o cat.png
-
-# Check token status
+# 检查 token 状态
 python ~/hermesAgent/chatgpt-image-cli/chatgpt_image.py status
+
+# 重新登录（token 过期时）
+python ~/hermesAgent/chatgpt-image-cli/chatgpt_image.py login
 ```
 
-## Token Priority
+## 触发条件
 
-1. OpenClaw token (`~/.openclaw/agents/main/agent/auth-profiles.json`) — preferred
-2. Local token (`~/.chatgpt_image_tokens.json`) — fallback
+用户要求生成图片，且提到以下关键词之一：
+- "ChatGPT 图片生成"
+- "gpt-image"
+- "DALL-E"
+- "AI 画图"
+- "生成一张图片"
+- "帮我画"
 
-## Key Files
+## 调用流程
 
-| File | Purpose |
-|------|---------|
-| `chatgpt_image.py` | Main CLI script |
-| `~/.chatgpt_image_tokens.json` | Local OAuth token storage |
-| `~/.openclaw/agents/main/agent/auth-profiles.json` | OpenClaw's OAuth token |
+### 步骤 1: 检查 Token 状态
 
-## Authentication Flow
+```bash
+python chatgpt_image.py status
+```
 
-Uses OAuth PKCE with ChatGPT browser login:
-- Client ID: `app_EMoamEEZ73f0CkXaXp7hrann`
-- Redirect: `http://localhost:1455/auth/callback`
-- Scope: `openid profile email offline_access`
+输出示例：
+```
+OpenClaw: Logged in as eyJhbG...NiIs...
+  Token expires in 14310.2 minutes.
+Own token: Logged in.
+  Token expires in 58.3 minutes.
+```
 
-## API Details
+如果两个 token 都不存在或都过期，提示用户先运行 `login`。
 
-- Endpoint: `POST https://chatgpt.com/backend-api/codex/responses`
-- Model used: `gpt-5.5` (internal mapping to `gpt-image-2`)
-- Auth: Bearer token from OAuth
-- Response: SSE stream with base64 PNG in `image_generation_call` events
+### 步骤 2: 生成图片
 
-## Supported Models & Sizes
+```bash
+python chatgpt_image.py generate "用户描述" -o /tmp/img_$(date +%s).png
+```
 
-| Model | Output Sizes |
-|-------|-------------|
-| gpt-image-2 (default) | 1024x1024, 1536x1024, 1024x1536, 2048x2048, 2048x1152, 3840x2160, 2160x3840 |
-| gpt-image-1.5 | 1024x1024, 1536x1024, 1024x1536 |
-| gpt-image-1 | 1024x1024 |
+成功输出：
+```
+Using token: eyJhbG... (expires in 14310.0s)
+Generating image(s)...
+Prompt: 用户描述
+Saved: /tmp/img_1234567890.png
 
-## Troubleshooting
+Success! Generated 1 image(s).
+```
 
-### Token expired
+### 步骤 3: 返回结果
+
+返回图片的完整路径给用户，例如：`/tmp/img_1234567890.png`
+
+## Token 优先级
+
+脚本按以下顺序读取 token：
+
+1. `~/.openclaw/agents/main/agent/auth-profiles.json` — OpenClaw 已登录 token（优先）
+2. `~/.chatgpt_image_tokens.json` — 独立 OAuth 登录的 token
+
+**推荐**：先确保 OpenClaw 已登录 ChatGPT（`openclaw browser open https://chat.openai.com`），这样无需额外登录。
+
+## 常见错误处理
+
+### "fetch failed | other side closed" 或 "Token expired"
+
+Token 过期。需要用户重新授权：
+
 ```bash
 python chatgpt_image.py login
 ```
 
-### OpenClaw token expired
+AI Agent 应提示用户执行登录流程（需要用户在浏览器中手动授权）。
+
+### 两个 token 都没有
+
+提示用户选择登录方式：
+- 如果已安装 OpenClaw 并登录过：直接复用
+- 如果没有 OpenClaw：运行 `python chatgpt_image.py login` 独立登录
+
+## 支持的尺寸
+
+| 尺寸 | 说明 |
+|------|------|
+| `1024x1024` | 正方形（默认）|
+| `1536x1024` | 横版 3:2 |
+| `1024x1536` | 竖版 2:3 |
+| `2048x2048` | 正方形高清 |
+| `2048x1152` | 横版 16:9 |
+| `3840x2160` | 横版 4K |
+| `2160x3840` | 竖版 4K |
+
+使用方式：`--size 3840x2160`
+
+## 多图生成
+
 ```bash
-openclaw browser open https://chat.openai.com
-# Login/logout and login again to refresh token
+python chatgpt_image.py generate "描述" -n 4 -o /tmp/output.png
 ```
 
-## Notes
+输出文件命名为：`output.png`, `output_2.png`, `output_3.png`, `output_4.png`
 
-- Images are generated using ChatGPT Plus subscription (free with OAuth)
-- No API key needed — uses browser-based OAuth
-- Tokens auto-refresh when expired
-- OpenClaw token is preferred and will be updated on refresh
+## 关键文件路径
+
+| 文件 | 说明 |
+|------|------|
+| `~/hermesAgent/chatgpt-image-cli/chatgpt_image.py` | 主脚本 |
+| `~/.openclaw/agents/main/agent/auth-profiles.json` | OpenClaw OAuth token |
+| `~/.chatgpt_image_tokens.json` | 独立 OAuth token |
+
+## 认证信息（可自行实现 OAuth）
+
+- Client ID: `app_EMoamEEZ73f0CkXaXp7hrann`
+- Auth Base: `https://auth.openai.com`
+- Token Endpoint: `https://auth.openai.com/oauth/token`
+- Authorize Endpoint: `https://auth.openai.com/oauth/authorize`
+- Redirect URI: `http://localhost:1455/auth/callback`
+- Scope: `openid profile email offline_access`
+- Codex API: `https://chatgpt.com/backend-api/codex/responses`
+
+## 技术细节
+
+- 模型内部名: `gpt-5.5`（实际映射到 `gpt-image-2`）
+- 响应格式: SSE 流（`text/event-stream`）
+- 图片格式: base64 PNG，在 `image_generation_call` 事件的 `result` 字段中
